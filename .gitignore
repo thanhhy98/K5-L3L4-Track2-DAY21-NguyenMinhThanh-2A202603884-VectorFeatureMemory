@@ -13,3 +13,4 @@ data/*
 .DS_Store
 *.zip
 results/*.index
+/lab21-paysim/data/
