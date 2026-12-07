@@ -1,8 +1,8 @@
 # Báo cáo Lab 21: tra giao dịch tương tự trong luồng phê duyệt thẻ
 
-Họ tên: Nguyễn Minh Thành · MSSV: 2A202603884 · Mã học viên (`--team`): chưa xác nhận (đề xuất `hv2A202603884`).
+Họ tên: Nguyễn Minh Thành · MSSV: 2A202603884 · Mã học viên (`--team`): `hv2A202603884`.
 
-Máy đo: CPU, số lõi, RAM, hệ điều hành và compose: chưa có thông tin xác nhận trong evidence; cần bổ sung từ máy chạy lab (`lscpu`, `free -h`, `uname -a` và lệnh compose đã dùng).
+Máy đo (theo thông tin người học): A–C, churn đầu và race lượt 1 chạy trên MacBook Air 2017 (MacBookAir7,2), Ubuntu; RAM khả dụng theo hệ thống 7,2 GiB. Churn cuối và race lượt 2 chạy trên desktop AMD Ryzen 5 7600, Windows, Docker. Chưa xác nhận số lõi cấp cho Docker, RAM desktop, phiên bản OS/compose cụ thể. Hai môi trường khác nhau; không quy toàn bộ chênh lệch hiệu năng cho thuật toán. Cần xác nhận quy định lớp về đổi máy đo.
 
 ## Phần A: ngân sách SLO
 
@@ -125,31 +125,66 @@ Cả tám probe có `pass=true` nghĩa là hành vi đúng kỳ vọng của ph�
 
 ## Phần D: cuộc đua giờ cao điểm
 
-**Chưa có bằng chứng race.** Archive không chứa `results/leaderboard.csv`, `results/race-*.json` hoặc `race-attempts.csv`; `submission/race-config.json` đang trống. Không thể công bố điểm, QPS race, recall trên tập sống, p99 mixed workload, ghost hit, lỗi hay trạng thái đạt SLO. `insert_lag_p99_s`: chưa đo · `erasure_lag_p99_s`: chưa đo · `write_ratio`: chưa đo.
+**Cấu hình chọn:** team `hv2A202603884`, engine `qd-int8`, build mặc định (`--opt` trống), `--set ef=64`. Race chạy 60 giây, concurrency=16, 50 insert/s và xóa 4 khách hàng/s. Có 2/3 lượt chính thức theo `results/race-attempts.csv`; chọn lượt 2 ngày 07/12/2026 lúc 19:04:56, score **5500,9**, toàn bộ checks đạt.
 
-Ứng viên đề xuất để chạy thử: `qd-int8`, build mặc định, `ef=64`. Năm lý do:
+| Metric | Lượt 1 – laptop | Lượt 2 – desktop | SLO |
+|---|---:|---:|---|
+| QPS | 517,4 | 5500,9 | Tối đa hóa |
+| p50 (ms) | 29,45 | 2,51 | — |
+| p95 (ms) | 50,82 | 4,51 | — |
+| p99 (ms) | 66,01 | 6,50 | ≤25: đạt lượt 2 |
+| Recall sau churn | 0,9512 | 0,9569 | ≥0,90: đạt |
+| Ghost hits | 0 | 0 | 0: đạt |
+| Errors | 0 | 0 | 0: đạt |
+| Insert lag p99 (s) | 0,828 | 0,104 | ≤2: đạt |
+| Erasure lag p99 (s) | 0,830 | 0,094 | Theo dõi |
+| Insert | 2995/3000 | 2995/3000 | ≥95%: đạt |
+| Khách đã xóa | 239/240 | 239/240 | ≥95%: đạt |
+| Write ratio (leaderboard) | 0,996 | 0,996 | ≥0,95: đạt |
+| RAM (MB) | 308,5 | 526,6 | — |
+| size_mb (leaderboard) | 755,0 | 1807,0 | — |
+| Score | 0 | 5500,9 | Lượt 2 thắng |
 
-1. Ramp pg-hnsw tại conc=16 đã có p99=63,96 ms (ramp.csv dòng 6), nên cấu hình mặc định này khó đáp ứng tải race.
-2. `qd-int8 ef=64` đạt recall=0,9513, QPS=709,6, p99=20,79 ms ở conc=8 (sweep.csv dòng 17), có dư recall và latency so với ngưỡng đề bài, nhưng chưa đo conc=16 cùng ghi/xóa.
-3. RAM Qdrant 432,1 MB so HNSW 862,7 MB (sweep.csv dòng 17 và 3), tạo tiềm năng giảm áp lực RAM.
-4. PaySim cho thấy giảm recall có thể giảm catch không tuyến tính (fraud.csv dòng 2, 3, 8); vì vậy chọn ef=64 thay vì điểm ef=32 có recall sát ngưỡng 0,9039 (sweep.csv dòng 16). Chưa có catch riêng cho qd-int8.
-5. Qdrant filter ở chi nhánh 1% đạt fill=1, recall=1, p99=4,934 ms (branch.csv dòng 15); cơ chế filter đáng thử, nhưng kết quả này không chứng minh race hoặc isolation của gateway.
+Bằng chứng: `results/leaderboard.csv` (dòng 2–3), `results/race-hv2A202603884-qd-int8-20261207-172757.json` và `results/race-hv2A202603884-qd-int8-20261207-190456.json`. Lượt 1 chỉ fail p99, do đó score=0 dù recall đạt. Lượt 2 có cả sáu `checks` bằng true; 330.054 truy vấn thành công, Little L≈5500,9×0,00291≈16,01. p99 còn dư 18,5 ms so ngân sách. Write ratio là min(2995/3000,239/240)≈0,9958. `size_mb` từ leaderboard không đồng nhất với `stats_after.disk_mb` (406 MB ở lượt 2); không dùng hai trường thay thế nhau.
 
-Chạy `churn` trước khi dùng lượt race chính thức; chỉ điền race-config.json bằng cấu hình lượt tốt nhất sau khi kiểm toàn bộ tiêu chí LAB D: recall≥0,90, p99≤25 ms, insert lag p99≤2 s, ghost=0, lỗi=0, tỷ lệ insert và xóa khách đạt≥95%. Tối đa ba lượt race theo LAB D.
+### Churn và lựa chọn tham số
+
+| Máy | ef | QPS | p99 (ms) | Recall sau churn | Insert lag p99 (s) | Erasure lag p99 (s) | Ghost |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Laptop | 64 | 450,1 | 53,04 | 0,9527 | 0,385 | 0,609 | 0 |
+| Laptop | 40 | 466,9 | 38,71 | 0,9255 | 0,944 | 1,038 | 0 |
+| Laptop | 32 | 539,4 | 31,46 | 0,9090 | 0,206 | 0,211 | 0 |
+| Desktop | 64 | 4322,6 | 4,00 | 0,9566 | 0,104 | 0,081 | 0 |
+
+Nguồn theo thứ tự: `results/churn-qd-int8-20261207-172512.json`, `churn-qd-int8-20261207-173208.json`, `churn-qd-int8-20261207-173737.json`, `churn-qd-int8-20261207-185908.json`. Các churn đều conc=8, không phải race conc=16. Trên laptop giảm ef=64 xuống 32 giúp p99 giảm 40,7% nhưng recall chỉ còn dư 0,9 điểm phần trăm và vẫn fail p99. Churn ef=32 có p99 tăng từ 21,91 ms ở cửa sổ 5s lên 51,86 ms ở 45s; có thể do cạnh tranh tài nguyên hoặc nhiệt, chưa chứng minh nguyên nhân. Desktop ef=64 giữ p99 từng cửa sổ 5s trong khoảng 3,00–4,50 ms. Giữ ef=64 để có dư recall thay vì tiếp tục giảm ef.
+
+### Ghi/xóa, bảo trì và tính nhất quán
+
+Lượt 2 thêm 2995 vector và xóa 656 vector thuộc 239 khách: 95.000 + 2995 − 656 = 97.339 live rows, đúng `stats_after.live_rows`. Hai segment, status green trước/sau race; indexed=95.000 không đồng nghĩa mọi vector mới đã nhập HNSW. Ghost=0 và recall sau churn=0,9569 cho thấy tìm kiếm trên tập sống hoạt động trong phạm vi bài đo, không chứng minh xóa vật lý an toàn toàn bộ bản sao. Churn desktop có disk 402→422 MB, RAM 702,9→527,6 MB, optimizer auto vacuum/merge 0,26 s; recall trước/sau maintenance đều 0,9566; restore maintenance 2,01 s (`churn-qd-int8-20261207-185908.json`). Churn laptop ef=40 từng chuyển yellow, 4 segment rồi green, 2 segment sau maintenance; cần theo dõi optimizer, backlog, disk và tail latency khi ghi liên tục.
+
+### Năm lý do chọn cấu hình cuối
+
+1. Ramp pg-hnsw conc=16 đạt p99=63,96 ms (ramp.csv dòng 6), vượt SLO; qd-int8 ef=64 là ứng viên hợp lý từ sweep.
+2. Sweep qd-int8 ef=64 đạt recall=0,9513, QPS=709,6, p99=20,79 ms (sweep.csv dòng 17); race desktop xác nhận mixed workload đạt 5500,9 QPS, p99=6,5 ms, recall=0,9569.
+3. RAM Qdrant 432,1 MB so HNSW 862,7 MB trong sweep (dòng 17 và 3); cần kiểm chứng lại ở cùng môi trường production. Race desktop dùng 526,6 MB RAM theo leaderboard.
+4. PaySim cho thấy giảm recall có thể giảm catch không tuyến tính (fraud.csv dòng 2, 3, 8); ef=64 giữ recall cao hơn ef=32, nhưng chưa đo catch riêng cho qd-int8.
+5. Qdrant filter ở branch 1% đạt fill=1, recall=1, p99=4,934 ms (branch.csv dòng 15); kết hợp gateway ép filter, không coi đó là bằng chứng cách ly tự động.
+
+So với lượt 1, lượt 2 QPS cao hơn 10,63 lần, p99 giảm 90,15%. Cấu hình index giống nhau nhưng phần cứng, OS và môi trường Docker khác nhau; không thể tách riêng tác động CPU, cache, RAM hoặc OS từ hai lượt. CPU server và throttled_pct của desktop là null. Không dùng lượt 3 vì lượt 2 đã đạt tất cả checks. Việc chấp nhận đổi máy cần xác nhận với giảng viên; nếu yêu cầu đồng nhất phần cứng thì cần đo lại các phần liên quan theo quy định.
 
 ## Phần E: memo kiến trúc cho hội đồng rủi ro
 
-**Lựa chọn có điều kiện:** kết hợp PostgreSQL làm nguồn dữ liệu chuẩn và Qdrant làm index phục vụ tra cứu; chưa phê duyệt production khi thiếu race.
+**Lựa chọn có điều kiện:** kết hợp PostgreSQL làm nguồn dữ liệu chuẩn và Qdrant làm index phục vụ tra cứu; race desktop đã đạt SLO lab, nhưng chưa đủ để phê duyệt production.
 
-1. **Số đo:** qd-int8 ef=64: p99 20,79 ms, QPS 709,6, recall 0,9513 (sweep.csv dòng 17); Qdrant ở branch 1% fill=1 (branch.csv dòng 15). Catch qd-int8 chưa đo; mốc nghiệp vụ tham chiếu HNSW ef=100 là 0,8909 (fraud.csv dòng 7), không chuyển mốc này thành kết quả Qdrant.
+1. **Số đo:** race desktop qd-int8 ef=64 đạt 5500,9 QPS, p99 6,5 ms, recall 0,9569, ghost=0 và score 5500,9 (leaderboard.csv dòng 3). Sweep laptop qd-int8 ef=64: p99 20,79 ms, QPS 709,6, recall 0,9513 (sweep.csv dòng 17); Qdrant ở branch 1% fill=1 (branch.csv dòng 15). Catch qd-int8 chưa đo; mốc nghiệp vụ tham chiếu HNSW ef=100 là 0,8909 (fraud.csv dòng 7), không chuyển mốc này thành kết quả Qdrant.
 2. **Cô lập:** Postgres FORCE RLS + role thường + ngữ cảnh transaction; Qdrant qua gateway ép filter. Probe C4 phát hiện pool, view, definer và BYPASSRLS; cần CI kiểm sửa chữa, gateway và đường truy cập trực tiếp. Rủi ro còn lại là cấu hình sai, quyền đặc biệt và đồng bộ trễ.
-3. **Dữ liệu và xóa:** vector liên kết customer_id phải coi là dữ liệu nhạy cảm (NĐ 356/2025 Điều 4 khoản 1 điểm k, khoản 2); Luật 91/2025 Điều 4 khoản 1 điểm d và Điều 14 khoản 1–3, 5 quy định quyền xóa, ngoại lệ và xóa an toàn. NĐ 356 Điều 5 khoản 4: phản hồi trong 2 ngày làm việc, xử lý trong 20 ngày (30 ngày khi cần bên thứ ba). Dùng lineage customer_id→point IDs, tombstone chặn tra cứu ngay, outbox xóa idempotent ở mọi replica/cache và kiểm ghost; áp dụng lại tombstone khi restore. Erasure lag chưa đo nên chưa thể so với hạn luật. VACUUM/optimizer dọn dữ liệu vật lý theo tiến trình, không tự bảo đảm chống khôi phục; cần chính sách backup, mã hóa và hủy an toàn. Chỉ giữ hồ sơ khi có căn cứ pháp luật (Điều 14 khoản 2, Điều 19, ví dụ phòng chống tội phạm), thông báo nếu không xóa vì lý do chính đáng; cách ly hồ sơ và loại vector khỏi index phục vụ thông thường nếu không còn căn cứ xử lý ở đó.
+3. **Dữ liệu và xóa:** vector liên kết customer_id phải coi là dữ liệu nhạy cảm (NĐ 356/2025 Điều 4 khoản 1 điểm k, khoản 2); Luật 91/2025 Điều 4 khoản 1 điểm d và Điều 14 khoản 1–3, 5 quy định quyền xóa, ngoại lệ và xóa an toàn. NĐ 356 Điều 5 khoản 4: phản hồi trong 2 ngày làm việc, xử lý trong 20 ngày (30 ngày khi cần bên thứ ba). Dùng lineage customer_id→point IDs, tombstone chặn tra cứu ngay, outbox xóa idempotent ở mọi replica/cache và kiểm ghost; áp dụng lại tombstone khi restore. Erasure lag p99 race desktop là 0,094 s, ghost=0; đây là đo kỹ thuật trong lab, không đồng nghĩa hoàn thành toàn bộ nghĩa vụ xóa theo luật. VACUUM/optimizer dọn dữ liệu vật lý theo tiến trình, không tự bảo đảm chống khôi phục; cần chính sách backup, mã hóa và hủy an toàn. Chỉ giữ hồ sơ khi có căn cứ pháp luật (Điều 14 khoản 2, Điều 19, ví dụ phòng chống tội phạm), thông báo nếu không xóa vì lý do chính đáng; cách ly hồ sơ và loại vector khỏi index phục vụ thông thường nếu không còn căn cứ xử lý ở đó.
 4. **Vận hành:** đề xuất tối thiểu cấp độ 3 vì phê duyệt 24/7; đánh giá cấp cao hơn theo Điều 5 TT 09/2020/TT-NHNN và cấp cao nhất của thành phần. Xếp vector là thông tin cá nhân và hạn chế truy cập (Điều 4, 8), mã hóa khi lưu/truyền, chống thất thoát; Điều 22 yêu cầu backup, lưu ngoài địa điểm và diễn tập restore; Điều 26 yêu cầu log tập trung, chống sửa; Điều 28/30 yêu cầu tài khoản dịch vụ có người chịu trách nhiệm, quyền tối thiểu và kiểm soát admin. Thêm Qdrant đồng nghĩa bổ sung inventory, phân cấp, monitoring, backup/restore, audit, đánh giá tác động và quy trình xử lý sự cố. Đối chiếu bản hiện hành trước triển khai.
 5. **Rollback:** giữ đường Postgres/logic cũ đã kiểm chứng, shadow/canary, feature flag chuyển về baseline khi catch hoặc SLO giảm; đồng bộ tombstone cả hai đường. Mục tiêu đề xuất chuyển cờ dưới một phút, chưa diễn tập nên chưa có thời gian thực đo; không dùng exact toàn tập nếu vượt SLO.
-6. **Giới hạn:** PaySim mô phỏng, Cohere là proxy văn bản; tập dữ liệu nhỏ vừa RAM, closed-loop che bớt đuôi latency. Thiếu lặp benchmark, catch Qdrant và race; không ngoại suy thành cam kết production.
+6. **Giới hạn:** PaySim mô phỏng, Cohere là proxy văn bản; tập dữ liệu nhỏ vừa RAM, closed-loop che bớt đuôi latency. Thiếu lặp benchmark cùng cấu hình/máy, catch Qdrant và kiểm thử production; các phần A–C và race cuối khác môi trường; không ngoại suy thành cam kết production.
 
 Nguồn pháp lý: [Luật 91/2025/QH15](https://thuvienphapluat.vn/van-ban/Bo-may-hanh-chinh/Luat-Bao-ve-du-lieu-ca-nhan-2025-so-91-2025-QH15-625628.aspx), [NĐ 356/2025 Điều 5](https://vanban.org/van-ban/nghi-dinh-356-2025-nd-cp-luat-bao-ve-du-lieu-ca-nhan/dieu-5), [TT 09/2020/TT-NHNN (Công báo)](https://congbao.chinhphu.vn/tai-ve-van-ban-so-09-2020-tt-nhnn-32321-33063?format=pdf), `docs/LEGAL_NOTES.md`. Chưa rà soát đầy đủ mọi sửa đổi của thông tư và nghĩa vụ lưu trữ hồ sơ chuyên ngành.
 
 ## Ghi chú dùng AI
 
-Sử dụng ChatGPT để đọc CSV/JSON, tổng hợp bảng, tính tỷ lệ và soạn báo cáo theo LAB/GUIDE/LEGAL_NOTES. Các số thực nghiệm lấy từ evidence, các ước lượng và đề xuất được ghi rõ. Người học cần đối chiếu lại từng dòng, bổ sung cấu hình máy, lặp benchmark và race; chưa xác nhận đã tự kiểm lại các nội dung này.
+Sử dụng ChatGPT để đọc CSV/JSON, tổng hợp bảng, tính tỷ lệ và soạn báo cáo theo LAB/GUIDE/LEGAL_NOTES. Các số thực nghiệm lấy từ evidence, các ước lượng và đề xuất được ghi rõ. Người học cần đối chiếu lại từng dòng, bổ sung cấu hình máy, xác nhận quy định đổi máy, lặp benchmark còn thiếu; chưa xác nhận đã tự kiểm lại các nội dung này.

@@ -14,3 +14,7 @@ ts,index,build,setting,k,fill,recall,catch_at_fpr,precision_true_rate,roc_auc,p5
 2026-12-07 16:42:47,ivfflat,lists=265,ivfflat.probes=4,10,1.0,0.9983,0.8913,0.3458,0.9796,1.643,3.069,True,0.77,5.2
 2026-12-07 16:43:08,ivfflat,lists=265,ivfflat.probes=8,10,1.0,0.9999,0.8915,0.3459,0.9796,2.021,4.21,True,0.77,5.2
 2026-12-07 16:43:55,ivfflat,lists=265,ivfflat.probes=32,10,1.0,1.0,0.8915,0.3459,0.9796,4.579,10.052,True,0.77,5.2
+2026-12-07 19:33:16,hnsw,"m=16,ef_construction=64",hnsw.ef_search=5,10,0.5005,0.4819,0.8749,0.3417,0.9642,0.585,0.818,True,7.31,22.9
+2026-12-07 19:40:00,hnsw,"m=4,ef_construction=16",hnsw.ef_search=5,10,0.5007,0.4507,0.8851,0.3443,0.9634,0.54,0.678,True,2.08,13.0
+2026-12-07 20:04:34,hnsw,"m=16,ef_construction=64",hnsw.ef_search=5,10,0.5006,0.4921,0.8895,0.3454,0.9682,0.579,0.777,True,7.05,22.9
+2026-12-07 20:11:17,hnsw,"m=4,ef_construction=16",hnsw.ef_search=5,10,0.5006,0.471,0.8818,0.3434,0.9656,0.599,0.865,True,1.17,13.0
